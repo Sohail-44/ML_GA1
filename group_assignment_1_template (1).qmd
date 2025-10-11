@@ -1,0 +1,523 @@
+---
+title: "Your Title"
+subtitle: "STAT 253 Group Assignment 1"
+date: today
+author: "Fabian Acevedo Delgado"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    embed-resources: true
+    code-tools: true
+---
+
+
+
+<!-- Your report should follow the format specified in the Group Assignment 1 Instructions. Please review that document carefully! -->
+
+
+
+
+
+```{r}
+#| include: false
+# Load packages
+library(tidyverse)
+library(tidymodels)
+
+
+# resolves package conflicts by preferring tidymodels functions
+tidymodels_prefer() 
+
+# if your group needs any other packages, add them here
+
+```
+
+
+
+
+
+# Research Goals
+
+Ruined plans, financial losses, stress. Flight delays lead to a whole host of issues, none of which are pleasant. In this report, we seek to understand the reasons that cause flight delays by looking at a host of factors from time to weather to manufacturing conditions, and make some recommendations in the hopes that you can decrease these delays and increase the quality of your airline’s service.
+
+
+# Data
+
+Since you are in charge of the Minneapolis-St. Paul (MSP) airport airline operations, the data that we used for this report comes from the U.S. Bureau of Transportation Statistics and compiled by our statistical machine learning colleagues using the anyflights R Package. The dataset represents flights departing from MSP. Each row represents each flight whilst each column has key information about the flight for example weather conditions at departure, plane characteristics and dates to name a few. 
+
+These observations span January to December 2022. We collected and are analysing this data with the hope of understanding patterns and predictors of flight delays. Our goal is to provide your airline with insights and actionable recommendations to improve on-time performance.
+
+
+# Model Building
+
+We began by analyzing the available data, and deciding which predictors were relevant to our research goal. Using our intuition, we understood that the month, day, hour, and day of the week affected the departure delay would be crucial. Additionally, we noticed that weather conditions would be fundamental to delays, so we decided to include visibility, wind gust, and wind direction data in our model as well. Finally, we concluded that the type of plane manufacturing would certainly impact our outcome variable as well, so we included plane seats, plane year, plane manufacturer, plane engine, and carrier name.
+
+We then used 10-fold cross validation, Least Absolute Shrinkage and Selection Operator (LASSO) to build a simpler model using our training data set. We decided to use LASSO, as opposed to alternative algorithms such as Known Nearest Neighbors (KNN), Least Squares, or Locally Estimated Scatterplot Smoothing (LOESS), due to its ability to penalize coefficients and remove variables that aren’t producing value for our model. The use of the 10 fold cross validation allows our model to split the data into 10 groups which ultimately are used to train and test data to make predictions for the other group. At the end of each fold the mean absolute error is calculated, added and then averaged. Choosing LASSO was helpful for removing the variables that have the lowest impact on our model and allows us to produce a simpler and more accurate model. We then tested 50 different values of lambda between the range of 10^-5 and 10^1. By doing so we were able to visualize the impact of the penalty tuning parameter on the model's MAE (mean absolute error). Since this visualization showed the model using the model with the lowest MAE had a lambda penalty was close to 0.0 we decided to use the simpler model with a higher mean absolute error otherwise it would be equivalent to using the Least Squares Regression algorithm. By using the simpler model we got a prediction error of 11.97 minutes. Finally we reran the process with our test data and got a similar MAE value of 12.07 minutes.
+
+
+
+
+# Implementation
+
+We used tidymodels to implement this model building process. See code below for full details.
+
+<details>
+<summary>View Code</summary>
+
+```{r}
+# read in data
+Flights_train <- read_csv("Flights_Train.csv")
+```
+
+```{r}
+ggplot(Flights_train, aes(y = dep_delay, x = distance)) + 
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+```{r}
+Flights_train %>%
+  filter(distance <= 2000) %>%
+  ggplot(aes(x = distance, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+
+```{r}
+ggplot(Flights_train, aes(y = dep_delay, x = distance)) + 
+  geom_point() +  
+  facet_wrap(~ dow)
+```
+
+
+```{r}
+Flights_train %>%
+  ggplot(aes(x = dest_name, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+```{r}
+ggplot(Flights_train, aes(x = dest_name, y = dep_delay)) +
+    geom_boxplot()
+
+```
+
+
+```{r}
+ggplot(Flights_train, aes (x = dep_delay, fill = plane_engine)) +
+  geom_density(alpha = 0.5)
+```
+
+```{r}
+ggplot(Flights_train, aes(y = dep_delay, x = plane_engine)) + 
+  geom_boxplot() 
+```
+
+
+
+#NATURE AND DEP_DELAY VISUALIZATIONS
+
+> Wind_speed
+
+```{r}
+Flights_train %>%
+  ggplot(aes(x = wind_speed, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+
+```{r}
+    ggplot(Flights_train, aes(x = wind_speed, y = dep_delay)) +
+      geom_col() + 
+      geom_hline(yintercept = 0)
+```
+
+
+> Wind_gust
+
+```{r}
+Flights_train %>%
+  ggplot(aes(x = wind_gust, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+```{r}
+    ggplot(Flights_train, aes(x = wind_gust, y = dep_delay)) +
+      geom_col() + 
+      geom_hline(yintercept = 0)
+```
+
+> Wind_dir
+
+```{r}
+Flights_train %>%
+  ggplot(aes(x = wind_dir, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+
+```{r}
+    ggplot(Flights_train, aes(x = wind_dir, y = dep_delay)) +
+      geom_col() + 
+      geom_hline(yintercept = 0)
+```
+
+
+
+> visib
+
+```{r}
+Flights_train %>%
+  ggplot(aes(x = visib, y = dep_delay)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+
+```{r}
+ggplot(Flights_train, aes(y = dep_delay, x = wind_gust)) + 
+  geom_point() +  
+  facet_wrap(~ visib)
+```
+
+```{r}
+ggplot(Flights_train, aes(y = dep_delay, x = wind_gust)) + 
+  geom_point() +  
+  facet_wrap(~ wind_dir)
+```
+
+```{r}
+Flights_train_sub <- Flights_train %>%
+  select(-year, -minute, -carrier, -tailnum, -flight, -dest, -air_time, -distance, -wind_speed, -plane_type, -plane_model, -plane_engines, -dest_name, -dest_lat, -dest_lon, -dest_alt, -dest_tz, -dest_dst, -dest_tzone, -plane_type)
+
+Flights_train_sub <- Flights_train_sub %>%
+    mutate(hour = case_when(
+            hour < 4 ~ "Late Night",
+            hour >= 4 & hour <= 6 ~ "Early Morning",
+            hour >= 6 & hour <= 12 ~ "Morning",
+            hour >= 12 & hour <= 16 ~ "Afternoon",
+            hour >= 16 & hour <= 20 ~ "Evening",
+            hour > 20 ~ "Night"
+        )
+    )
+
+Flights_train_sub <- Flights_train_sub %>%
+    mutate(wind_dir = case_when(
+            wind_dir < 45 ~ "North",
+            wind_dir >= 45 & wind_dir <= 135 ~ "East",
+            wind_dir >= 135 & wind_dir <= 225 ~ "South",
+            wind_dir >= 225 & wind_dir <= 315 ~ "West",
+            wind_dir > 315 ~ "North"
+        )
+    )
+
+Flights_train_sub <- Flights_train_sub %>%
+    mutate(month = case_when(
+              month == 1 ~ "January",
+              month == 2 ~ "February",
+              month == 3 ~ "March",
+              month == 4 ~ "April",
+              month == 5 ~ "May",
+              month == 6 ~ "June",
+              month == 7 ~ "July",
+              month == 8 ~ "August",
+              month == 9 ~ "September",
+              month == 10 ~ "October",
+              month == 11 ~ "November",
+              month == 12 ~ "December"
+            )
+        )
+```
+
+
+```{r}
+#| eval: true
+#| echo: true
+# STEP 1: LASSO algorithm / model specification
+lasso_spec <- linear_reg() %>%             
+  set_mode("regression") %>% 
+  set_engine("glmnet") %>%                 
+  set_args(mixture = 1, penalty = tune())  
+```
+
+```{r}
+# STEP 2: variable recipe
+variable_recipe <- recipe(dep_delay ~ ., data = Flights_train_sub) %>% 
+  step_dummy(all_nominal_predictors())
+```
+
+```{r}
+# STEP 3: workflow specification (model + recipe)
+lasso_workflow <- workflow() %>% 
+  add_recipe(variable_recipe) %>% 
+  add_model(lasso_spec)
+```
+
+```{r}
+# STEP 4:Estimate 50 Models w/10 folds each
+set.seed(253)
+lasso_models <- lasso_workflow %>% 
+  tune_grid(
+    grid = grid_regular(penalty(range = c(-5, 1)), levels = 50),  
+    resamples = vfold_cv(Flights_train_sub, v = 10),   
+    metrics = metric_set(mae)
+  )
+```
+
+
+```{r}
+#| eval: true
+#| code-fold: true
+autoplot(lasso_models) + 
+  scale_x_continuous() + 
+  xlab(expression(lambda))
+```
+
+```{r}
+# STEP 4:Estimate 50 Models w/10 folds each
+set.seed(253)
+lasso_models <- lasso_workflow %>% 
+  tune_grid(
+    grid = grid_regular(penalty(range = c(-5, -0.5)), levels = 50),  
+    resamples = vfold_cv(Flights_train_sub, v = 10),   
+    metrics = metric_set(mae)
+  )
+```
+
+
+```{r}
+#| eval: true
+#| code-fold: true
+autoplot(lasso_models) + 
+  scale_x_continuous() + 
+  xlab(expression(lambda))
+```
+
+
+
+```{r}
+# get "best" lambda
+best_penalty <- lasso_models %>% 
+  select_best(metric = "mae")
+
+# print out result
+best_penalty
+```
+
+
+```{r}
+# get "parsimonious" lambda
+parsimonious_penalty <- lasso_models %>% 
+  select_by_one_std_err(metric = "mae", desc(penalty))
+
+# print out selected lambda
+parsimonious_penalty
+```
+ 
+```{r}
+# fit final model with selected lambda (parameters = parsimonious_penalty)
+# note we are fitting to the entire dataset (data = humans)
+final_lasso <- lasso_workflow %>% 
+  finalize_workflow(parameters = parsimonious_penalty) %>% 
+  fit(data = Flights_train_sub)
+
+# look at coefficient estimates
+final_lasso %>% 
+  tidy() %>% 
+  filter(estimate != 0) # optional: focus only on non-zero coefficient estimates
+```
+
+```{r}
+all_lassos <- final_lasso %>% 
+  extract_fit_parsnip() %>%
+  pluck("fit")
+    
+plot(all_lassos, xvar = "lambda", label = TRUE, col = rainbow(20))
+```
+
+```{r}
+rownames(all_lassos$beta)
+
+```
+
+> -log(0.3393222)
+[1] 1.080805
+
+```{r}
+lasso_models %>% 
+  collect_metrics() %>%
+  filter(penalty == parsimonious_penalty$penalty)
+
+```
+
+```{r}
+lasso_models %>% 
+  collect_metrics() %>%
+  filter(penalty == best_penalty$penalty)
+
+```
+
+```{r}
+final_lasso <- lasso_workflow %>% 
+  finalize_workflow(parameters = best_penalty) %>% 
+  fit(data = Flights_train_sub)
+
+# look at coefficient estimates
+final_lasso %>% 
+  tidy() %>% 
+  filter(estimate != 0) # optional: focus only on non-zero coefficient estimates
+```
+
+
+```{r}
+final_lasso %>% 
+  augment(new_data = Flights_train_sub) %>% 
+  names()
+
+final_lasso %>% 
+  augment(new_data = Flights_train_sub) %>% 
+  mutate(.resid = dep_delay - .pred) %>% # resid = observed - predicted
+  ggplot(aes(x = .pred, y = .resid)) + 
+  geom_point() + 
+  geom_hline(yintercept = 0) +
+    geom_smooth(method = "lm")
+
+```
+
+```{r}
+final_lasso <- lasso_workflow %>% 
+  finalize_workflow(parameters = parsimonious_penalty) %>% 
+  fit(data = Flights_train_sub)
+
+# look at coefficient estimates
+final_lasso %>% 
+  tidy() %>% 
+  filter(estimate != 0) # optional: focus only on non-zero coefficient estimates
+```
+
+#Model Evaluation
+
+When evaluating our model, we are tasked with assessing the model with four key questions: is it strong, is it wrong, is it accurate in predictions, and is it fair? Since LASSO’s goal is to find the simplest model by removing unnecessary variables we cannot use r-squared to analyze the model's strength. Using r-squared can lead to misleading inferences as lasso removes variables to get a better prediction whereas generally more predictors leads to a higher r-squared value. 
+
+To analyze if our model is wrong we built a residual plot visualization, which plots the differences between observed departure delay values and predicted departure delay values in our model. At first glance the points appear to be randomly scattered with a high concentration of them being centered around the zero line. Likewise the points do not look balanced above and below the zero line, and there seems to be some heteroskedasticity, meaning the points above the zero line fan outwards. Ultimately this tells us that our model is flawed as predictions for lower departure delay times are more precise than predictions for higher delay time values.
+
+To determine if our model produced accurate predictions we used the Mean Absolute Error (MAE) metric to determine the accuracy of our predictions. We discovered that our model’s departure delay predictions are off by 12.07 minutes. When looking at the raw data the departure delay has a range of 139 minutes (the earliest a plane left was 20 minutes ahead of schedule whereas the most delayed flight left 119 minutes after the scheduled time). Since our prediction error is relatively small compared to the range of observed departures we can infer that our suggested model will accurately predict the amount of time a flight will be delayed.
+
+Finally to evaluate in order to evaluate if our model is fair we had to consider the implications of the non-mathematical aspects of the model. When looking at the data we used it was collected from the Bureau of Transportation Statistics and cleaned by our statistics professor to focus on the plane data based in the Minneapolis Saint Paul Airport. When using this data we were tasked to build a model and train/test it to make more accurate predictions of how long a flight will be delayed. Since more accurate predictions of how long a flight will be delayed are beneficial to both your airline workers and passengers we can conclude the model is fair, as it is being used to help people. This will ensure that both parties have a better understanding of the delay time reducing the uncertainty they have of how long it will actually take.
+
+
+
+#Financial Impact
+
+In general, we are assuming that we are giving recommendations to the Executive Manager as flight delays have direct financial costs for the airline such as operational costs like  crew overtime, fuel consumption, maintenance tax etc. Additionally there are indirect financial impacts such customer dissatisfaction because of frequent delays eroding trust, market standing of that Airline is hurt due to Market competitiveness in airline industry and dissatisfaction from crew members as they have to work overtime which may raise fixed costs.  Our recommendations to significantly reduce these costs both direct and indirect is to focus more on human aspects such as improving the flights at late night, choosing paths through earlier detection which offer more visibility, improve flights in winter and also improve ways you can handle medium plane as these 
+
+
+# Validation
+
+```{r}
+#| message: false
+#| warning: false
+#| error: true
+# validate final model on test set
+# NOTE: don't run this code chunk until you are done with all other parts of your report
+
+Flights_test <- read_csv('Flights_Test.csv')
+
+Flights_test_sub <- Flights_test %>%
+  select(-year, -minute, -carrier, -tailnum, -flight, -dest, -air_time, -distance, -wind_speed, -plane_type, -plane_model, -plane_engines, -dest_name, -dest_lat, -dest_lon, -dest_alt, -dest_tz, -dest_dst, -dest_tzone, -plane_type)
+
+Flights_test_sub <- Flights_test_sub %>%
+    mutate(hour = case_when(
+            hour < 4 ~ "Late Night",
+            hour >= 4 & hour <= 6 ~ "Early Morning",
+            hour >= 6 & hour <= 12 ~ "Morning",
+            hour >= 12 & hour <= 16 ~ "Afternoon",
+            hour >= 16 & hour <= 20 ~ "Evening",
+            hour > 20 ~ "Night"
+        )
+    )
+
+Flights_test_sub <- Flights_test_sub %>%
+    mutate(wind_dir = case_when(
+            wind_dir < 45 ~ "North",
+            wind_dir >= 45 & wind_dir <= 135 ~ "East",
+            wind_dir >= 135 & wind_dir <= 225 ~ "South",
+            wind_dir >= 225 & wind_dir <= 315 ~ "West",
+            wind_dir > 315 ~ "North"
+        )
+    )
+
+Flights_test_sub <- Flights_test_sub %>%
+    mutate(month = case_when(
+              month == 1 ~ "January",
+              month == 2 ~ "February",
+              month == 3 ~ "March",
+              month == 4 ~ "April",
+              month == 5 ~ "May",
+              month == 6 ~ "June",
+              month == 7 ~ "July",
+              month == 8 ~ "August",
+              month == 9 ~ "September",
+              month == 10 ~ "October",
+              month == 11 ~ "November",
+              month == 12 ~ "December"
+            )
+        )
+
+```
+
+
+```{r}
+final_lasso %>% # name of your final model
+  augment(new_data = Flights_test_sub) %>%
+  mae(truth = dep_delay, estimate = .pred)
+```
+
+```{r}
+final_lasso <- lasso_workflow %>% 
+  finalize_workflow(parameters = parsimonious_penalty) %>% 
+  fit(data = Flights_test_sub)
+
+# look at coefficient estimates
+final_lasso %>% 
+  tidy() %>% 
+  filter(estimate != 0) # optional: focus only on non-zero coefficient estimates
+```
+
+```{r}
+final_lasso %>% 
+  augment(new_data = Flights_test_sub) %>% 
+  names()
+
+final_lasso %>% 
+  augment(new_data = Flights_test_sub) %>% 
+  mutate(.resid = dep_delay - .pred) %>% # resid = observed - predicted
+  ggplot(aes(x = .pred, y = .resid)) + 
+  geom_point() + 
+  geom_hline(yintercept = 0) +
+    geom_smooth(method = "lm")
+
+
+```
+
+
+# Contributions
+
+We began the group assignment in class by selecting specific variables that interested each of us to test them with departure delay and created visualizations for them. Towards the end of class, we categorized all the remaining variables into four main categories: time, nature, human and manufacturing. Each of us chose one of these categories and made visualizations for them in our free time. Over the weekend we discussed whether or not to include them into our final model. Once we decided on our final variables we started wrangling the data by converting the wind direction, hour and month variables into categorical ones. After this we chose a specific algorithm that we wanted to work on to run and test our model. Lorenzo worked on the KNN model, Laurice worked on the Least Squares Regression model, Soheil worked on Visualizations to find relationships, and Fabian worked on the 10-fold CV LASSO model. After finishing the models in class on Tuesday we met later in the day to share out the steps of our model and our final results. We ended up choosing to move forward with the LASSO model and decided who would work on what sections of the report. Lorenzo worked on the research goals, model implementation, and evaluation. Laurice worked on the data and model evaluation sections. Soheil worked on the implementation and financial impact sections. Fabian worked on the model evaluation, and contributions sections. 
+
+
+# Appendix
+
+```{r}
+#| eval: false
+# put code for any other models or visualizations that you considered here
+# use comments to explain what your code is doing
+```
+
+
